@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>呼啸山庄 · 人物查询</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: "Microsoft YaHei", "苹方", sans-serif;
+      background: #f4f1ea;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      background: linear-gradient(135deg, #3b2f2f, #5e4b3c);
+      color: #f0e5d8;
+      padding: 18px 25px;
+      margin: -20px -20px 20px -20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 34px;
+      letter-spacing: 2px;
+    }
+    .query-panel {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 3px 15px rgba(0,0,0,0.08);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+    select {
+      padding: 10px 15px;
+      font-size: 20px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: white;
+      min-width: 150px;
+    }
+    button {
+      padding: 10px 25px;
+      background: #5e4b3c;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background: #3b2f2f;
+    }
+    .graph-container {
+      flex: 1;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 3px 15px rgba(0,0,0,0.08);
+      overflow: hidden;
+      min-height: 500px;
+    }
+    #network {
+      width: 100%;
+      height: 100%;
+    }
+    .admin-panel {
+  background: white;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  margin-bottom: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.admin-panel input, .admin-panel select {
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+}
+#modalOverlay {
+  transition: opacity 0.2s;
+}
+#modalContent button {
+  padding: 6px 12px;
+  margin: 2px;
+  font-size: 14px;
+  cursor: pointer;
+}
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🌪️ 呼啸山庄 · 人物查询</h1>
+  </div>
+
+  <div class="query-panel">
+    <label><strong>人物 A：</strong></label>
+    <select id="person1"></select>
+    <label style="margin-left: 10px;"><strong>人物 B：</strong></label>
+    <select id="person2"></select>
+    <button id="queryBtn">🔍 查看关系网络</button>
+    <button id="manageBtn" style="margin-left: auto;">🛠️ 人物管理</button>
+  </div>
+
+  <div class="graph-container">
+    <div id="network"></div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+
+  <!-- 悬浮提示窗（默认隐藏） -->
+<div id="tooltip" style="
+  position: fixed;
+  display: none;
+  background: #fffbe6;
+  border: 2px solid #b08968;
+  border-radius: 12px;
+  padding: 16px;
+  max-width: 310px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  z-index: 999;
+  font-family: 'Microsoft YaHei', '苹方', sans-serif;
+  pointer-events: none;
+  text-align: left;  
+">
+  <div style="display: flex; align-items: flex-start; margin-bottom: 8px;">
+    <!-- 人物画像 -->
+    <img id="tooltipImage" style="
+      width: 80px;
+      height: 100px;
+      object-fit: cover;
+      border-radius: 6px;
+      margin-right: 12px;
+      display: none;  
+      flex-shrink: 0; 
+    " alt="人物画像" />
+    <!-- 姓名 -->
+    <h4 id="tooltipName" style="
+      padding:30px;
+      margin: 0;
+      font-size: 28px;
+      color: #3b2f2f;
+      word-break: break-word;
+    "></h4>
+  </div>
+
+  <!-- 简介 -->
+  <p id="tooltipSummary" style="
+    margin: 0 0 6px 0;
+    font-size: 18px;
+    color: #333;
+    line-height: 1.5;
+  "></p>
+
+  <!-- 主要情节 -->
+  <p id="tooltipPlot" style="
+    margin: 0;
+    font-size: 18px;
+    color: #5e4b3c;
+    line-height: 1.5;
+  "></p>
+</div>
+
+<!-- 管理弹窗的遮罩层 -->
+<div id="modalOverlay" style="
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5);
+  display: none;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+">
+
+  <!-- 弹窗主体 -->
+  <div id="modalContent" style="
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    max-width: 550px;
+    width: 90%;
+    max-height: 800px;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    position: relative;
+  ">
+    <h2 style="margin-top: 0;">人物与关系管理</h2>
+    <button id="closeModalBtn" style="position: absolute; top: 10px; right: 15px; background: none; border: none; font-size: 24px; cursor: pointer;">&times;</button>
+
+    <!-- 添加人物区域 -->
+    <div style="margin-bottom: 20px;">
+      <h4>添加人物</h4>
+      <input id="modalNewId" placeholder="英文ID" style="padding: 8px; width: 40%; margin-right: 5px;" />
+      <input id="modalNewName" placeholder="中文名" style="padding: 8px; width: 40%;" />
+      <button id="modalAddPersonBtn">➕ 添加</button>
+    </div>
+
+    <!-- 人物列表 -->
+    <div style="margin-bottom: 20px;">
+      <h4>人物列表</h4>
+      <div id="modalPersonList" style="max-height: 200px; overflow-y: auto;"></div>
+    </div>
+
+    <!-- 关系管理区域 -->
+    <div>
+      <h4>关系管理</h4>
+      <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+        <select id="modalRel1" style="flex:1;"></select>
+        <select id="modalRel2" style="flex:1;"></select>
+      </div>
+      <input id="modalRelType" placeholder="关系类型（如 lover, enemy）" style="width: 100%; padding: 8px; margin-bottom: 10px;" />
+      <button id="modalAddRelBtn">🔗 添加关系</button>
+      <button id="modalRemoveRelBtn">🗑️ 删除关系</button>
+      <button id="modalUpdateRelBtn">✏️ 修改关系</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
